@@ -1,16 +1,39 @@
 import { supabase } from '../lib/supabase';
 
-export const addEmergencyContact = async (userId, name, phone) => {
-  return await supabase.from('emergency_contacts').insert([
-    { user_id: userId, name, phone, priority: 1 }
-  ]);
+/**
+ * Add emergency contact
+ */
+export const addEmergencyContact = async (
+  userId,
+  name,
+  phone
+) => {
+  const { error } = await supabase
+    .from('emergency_contacts')
+    .insert([
+      {
+        user_id: userId,
+        name,
+        phone,
+      },
+    ]);
+
+  if (error) throw error;
 };
 
-export const getPrimaryContact = async (userId) => {
-  return await supabase
+/**
+ * Get primary emergency contact (first one added)
+ */
+export const getPrimaryEmergencyContact = async (userId) => {
+  const { data, error } = await supabase
     .from('emergency_contacts')
-    .select('*')
+    .select('phone')
     .eq('user_id', userId)
-    .eq('priority', 1)
+    .order('created_at', { ascending: true })
+    .limit(1)
     .single();
+
+  if (error) throw error;
+
+  return data.phone;
 };

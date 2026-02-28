@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,17 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
+  Alert,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+
+import { signUp } from '../services/authService';
+import { createUserProfile } from '../services/userService';
+import { addEmergencyContact } from '../services/emergencyService';
+import { UserContext } from '../context/UserContext';
 
 const ProfileScreen = ({ navigation }) => {
+  const { saveUser } = useContext(UserContext);
+
   const [step, setStep] = useState(1);
   const [profile, setProfile] = useState({
     name: '',
@@ -21,184 +28,169 @@ const ProfileScreen = ({ navigation }) => {
     emergencyContact2Phone: '',
   });
 
-  const handleNext = () => {
-    if (step < 2) {
-      setStep(step + 1);
-    } else {
-      navigation.navigate('Home');
-    }
-  };
-
   const handleFieldChange = (field, value) => {
     setProfile({ ...profile, [field]: value });
   };
 
+  const handleNext = async () => {
+    if (step < 2) {
+      setStep(step + 1);
+      return;
+    }
+
+    try {
+      if (!profile.name || !profile.age || !profile.emergencyContact1Phone) {
+        Alert.alert('Please fill all required fields');
+        return;
+      }
+
+      // Temporary email/password generation
+      const email = `${profile.name.replace(/\s/g, '')}@elderease.com`;
+      const password = "123456";
+
+      const { data, error } = await signUp(email, password);
+      if (error) throw error;
+
+      const authId = data.user.id;
+
+      // Save profile
+      await createUserProfile(
+        authId,
+        profile.name,
+        profile.age,
+        'en'
+      );
+
+      // Save emergency contact 1
+      await addEmergencyContact(
+        authId,
+        profile.emergencyContact1Name,
+        profile.emergencyContact1Phone
+      );
+
+      // Save optional contact 2
+      if (profile.emergencyContact2Phone) {
+        await addEmergencyContact(
+          authId,
+          profile.emergencyContact2Name,
+          profile.emergencyContact2Phone
+        );
+      }
+
+      await saveUser(authId);
+
+      navigation.replace('Home');
+
+    } catch (err) {
+      console.log(err);
+      Alert.alert('Something went wrong');
+    }
+  };
+
   const renderStep1 = () => (
     <View style={styles.stepContainer}>
-      {/* Logo Replacement */}
-      <View style={styles.logoContainer}>
-        <Ionicons name="heart" size={90} color="#4A90E2" />
-      </View>
-
-      <Text style={styles.stepTitle}>ElderEase</Text>
-      <Text style={styles.stepSubtitle}>Let's get to know you</Text>
+      <Text style={styles.title}>ElderEase</Text>
+      <Text style={styles.subtitle}>Let's get to know you</Text>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Name</Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter name"
-            placeholderTextColor="#999"
-            value={profile.name}
-            onChangeText={(value) => handleFieldChange('name', value)}
-          />
-          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
-        </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter name"
+          value={profile.name}
+          onChangeText={(value) => handleFieldChange('name', value)}
+        />
       </View>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Age</Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter age"
-            placeholderTextColor="#999"
-            keyboardType="numeric"
-            value={profile.age}
-            onChangeText={(value) => handleFieldChange('age', value)}
-          />
-          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
-        </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter age"
+          keyboardType="numeric"
+          value={profile.age}
+          onChangeText={(value) => handleFieldChange('age', value)}
+        />
       </View>
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>
-          Medical Condition(s) <Text style={styles.optional}>(optional)</Text>
-        </Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. Diabetes, BP"
-            placeholderTextColor="#999"
-            value={profile.medicalCondition}
-            onChangeText={(value) =>
-              handleFieldChange('medicalCondition', value)
-            }
-          />
-          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
-        </View>
+        <Text style={styles.label}>Medical Condition (optional)</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="e.g. Diabetes, BP"
+          value={profile.medicalCondition}
+          onChangeText={(value) =>
+            handleFieldChange('medicalCondition', value)
+          }
+        />
       </View>
     </View>
   );
 
   const renderStep2 = () => (
     <View style={styles.stepContainer}>
-      <Text style={styles.stepTitle}>Emergency Contact 1</Text>
-      <Text style={styles.stepSubtitle}>Required</Text>
+      <Text style={styles.title}>Emergency Contact 1</Text>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Name</Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Name"
-            placeholderTextColor="#999"
-            value={profile.emergencyContact1Name}
-            onChangeText={(value) =>
-              handleFieldChange('emergencyContact1Name', value)
-            }
-          />
-          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
-        </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Name"
+          value={profile.emergencyContact1Name}
+          onChangeText={(value) =>
+            handleFieldChange('emergencyContact1Name', value)
+          }
+        />
       </View>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Phone</Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Phone number"
-            placeholderTextColor="#999"
-            keyboardType="phone-pad"
-            value={profile.emergencyContact1Phone}
-            onChangeText={(value) =>
-              handleFieldChange('emergencyContact1Phone', value)
-            }
-          />
-          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
-        </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Phone number"
+          keyboardType="phone-pad"
+          value={profile.emergencyContact1Phone}
+          onChangeText={(value) =>
+            handleFieldChange('emergencyContact1Phone', value)
+          }
+        />
       </View>
 
-      <Text style={styles.stepTitle}>Emergency Contact 2</Text>
-      <Text style={styles.stepSubtitle}>Optional</Text>
+      <Text style={styles.title}>Emergency Contact 2 (Optional)</Text>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Name</Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Name"
-            placeholderTextColor="#999"
-            value={profile.emergencyContact2Name}
-            onChangeText={(value) =>
-              handleFieldChange('emergencyContact2Name', value)
-            }
-          />
-          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
-        </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Name"
+          value={profile.emergencyContact2Name}
+          onChangeText={(value) =>
+            handleFieldChange('emergencyContact2Name', value)
+          }
+        />
       </View>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Phone</Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Phone number"
-            placeholderTextColor="#999"
-            keyboardType="phone-pad"
-            value={profile.emergencyContact2Phone}
-            onChangeText={(value) =>
-              handleFieldChange('emergencyContact2Phone', value)
-            }
-          />
-          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
-        </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Phone number"
+          keyboardType="phone-pad"
+          value={profile.emergencyContact2Phone}
+          onChangeText={(value) =>
+            handleFieldChange('emergencyContact2Phone', value)
+          }
+        />
       </View>
     </View>
   );
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        {step > 1 ? (
-          <TouchableOpacity onPress={() => setStep(step - 1)}>
-            <Ionicons name="arrow-back" size={24} color="#4A90E2" />
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 24 }} />
-        )}
-        <Text style={styles.headerTitle}>Step {step} of 2</Text>
-        <View style={{ width: 24 }} />
-      </View>
-
+    <ScrollView style={styles.container}>
       {step === 1 ? renderStep1() : renderStep2()}
 
-      {/* Pagination Dots */}
-      <View style={styles.dotsContainer}>
-        {[1, 2].map((dot) => (
-          <View
-            key={dot}
-            style={[
-              styles.dot,
-              step === dot ? styles.activeDot : styles.inactiveDot,
-            ]}
-          />
-        ))}
-      </View>
-
-      <TouchableOpacity style={styles.continueButton} onPress={handleNext}>
-        <Text style={styles.continueButtonText}>
+      <TouchableOpacity style={styles.button} onPress={handleNext}>
+        <Text style={styles.buttonText}>
           {step === 2 ? 'Finish' : 'Continue'}
         </Text>
       </TouchableOpacity>
@@ -206,101 +198,51 @@ const ProfileScreen = ({ navigation }) => {
   );
 };
 
+export default ProfileScreen;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8F9FA',
-    paddingTop: 20,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 30,
-  },
-  headerTitle: {
-    fontSize: 16,
-    color: '#7B92A8',
-    fontWeight: '500',
+    padding: 20,
   },
   stepContainer: {
-    paddingHorizontal: 20,
+    marginBottom: 30,
   },
-  logoContainer: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  stepTitle: {
+  title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  stepSubtitle: {
-    fontSize: 14,
-    color: '#7B92A8',
-    marginBottom: 24,
+  subtitle: {
+    fontSize: 16,
+    marginBottom: 20,
+    color: '#666',
   },
   inputGroup: {
     marginBottom: 20,
   },
   label: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1A1A1A',
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  optional: {
-    fontSize: 12,
-    fontWeight: '400',
-    color: '#7B92A8',
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  input: {
     borderWidth: 1,
     borderColor: '#DDD',
     borderRadius: 12,
-    paddingHorizontal: 16,
+    padding: 14,
     backgroundColor: '#FFF',
   },
-  input: {
-    flex: 1,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#1A1A1A',
-  },
-  dotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-    marginVertical: 30,
-  },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  activeDot: {
+  button: {
     backgroundColor: '#4A90E2',
-  },
-  inactiveDot: {
-    backgroundColor: '#DDD',
-  },
-  continueButton: {
-    marginHorizontal: 20,
-    marginBottom: 30,
-    backgroundColor: '#4A90E2',
+    padding: 16,
     borderRadius: 12,
-    paddingVertical: 16,
     alignItems: 'center',
+    marginBottom: 40,
   },
-  continueButtonText: {
+  buttonText: {
+    color: '#FFF',
     fontSize: 16,
     fontWeight: '600',
-    color: '#FFF',
   },
 });
-
-export default ProfileScreen;

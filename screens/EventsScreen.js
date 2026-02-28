@@ -8,7 +8,6 @@ import {
   Modal,
   TextInput,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 const EventsScreen = () => {
   const [events, setEvents] = useState([

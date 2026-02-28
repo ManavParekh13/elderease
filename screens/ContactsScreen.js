@@ -8,7 +8,6 @@ import {
   Modal,
   TextInput,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 const ContactsScreen = () => {
   const [contacts, setContacts] = useState([
@@ -137,7 +136,6 @@ const ContactsScreen = () => {
                     setNewContact({ ...newContact, name: text })
                   }
                 />
-                <Ionicons name="microphone" size={20} color="#4A90E2" />
               </View>
             </View>
 
@@ -154,7 +152,6 @@ const ContactsScreen = () => {
                     setNewContact({ ...newContact, phone: text })
                   }
                 />
-                <Ionicons name="microphone" size={20} color="#4A90E2" />
               </View>
             </View>
 
@@ -170,7 +167,6 @@ const ContactsScreen = () => {
                     setNewContact({ ...newContact, role: text })
                   }
                 />
-                <Ionicons name="microphone" size={20} color="#4A90E2" />
               </View>
             </View>
 
