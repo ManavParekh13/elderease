@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -23,7 +22,7 @@ const ProfileScreen = ({ navigation }) => {
   });
 
   const handleNext = () => {
-    if (step < 3) {
+    if (step < 2) {
       setStep(step + 1);
     } else {
       navigation.navigate('Home');
@@ -36,10 +35,11 @@ const ProfileScreen = ({ navigation }) => {
 
   const renderStep1 = () => (
     <View style={styles.stepContainer}>
-      <Image
-        source={require('../assets/icon.png')}
-        style={styles.logo}
-      />
+      {/* Logo Replacement */}
+      <View style={styles.logoContainer}>
+        <Ionicons name="heart" size={90} color="#4A90E2" />
+      </View>
+
       <Text style={styles.stepTitle}>ElderEase</Text>
       <Text style={styles.stepSubtitle}>Let's get to know you</Text>
 
@@ -53,7 +53,7 @@ const ProfileScreen = ({ navigation }) => {
             value={profile.name}
             onChangeText={(value) => handleFieldChange('name', value)}
           />
-          <Ionicons name="microphone" size={20} color="#4A90E2" />
+          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
         </View>
       </View>
 
@@ -68,7 +68,7 @@ const ProfileScreen = ({ navigation }) => {
             value={profile.age}
             onChangeText={(value) => handleFieldChange('age', value)}
           />
-          <Ionicons name="microphone" size={20} color="#4A90E2" />
+          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
         </View>
       </View>
 
@@ -82,9 +82,11 @@ const ProfileScreen = ({ navigation }) => {
             placeholder="e.g. Diabetes, BP"
             placeholderTextColor="#999"
             value={profile.medicalCondition}
-            onChangeText={(value) => handleFieldChange('medicalCondition', value)}
+            onChangeText={(value) =>
+              handleFieldChange('medicalCondition', value)
+            }
           />
-          <Ionicons name="microphone" size={20} color="#4A90E2" />
+          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
         </View>
       </View>
     </View>
@@ -103,9 +105,11 @@ const ProfileScreen = ({ navigation }) => {
             placeholder="Name"
             placeholderTextColor="#999"
             value={profile.emergencyContact1Name}
-            onChangeText={(value) => handleFieldChange('emergencyContact1Name', value)}
+            onChangeText={(value) =>
+              handleFieldChange('emergencyContact1Name', value)
+            }
           />
-          <Ionicons name="microphone" size={20} color="#4A90E2" />
+          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
         </View>
       </View>
 
@@ -118,16 +122,16 @@ const ProfileScreen = ({ navigation }) => {
             placeholderTextColor="#999"
             keyboardType="phone-pad"
             value={profile.emergencyContact1Phone}
-            onChangeText={(value) => handleFieldChange('emergencyContact1Phone', value)}
+            onChangeText={(value) =>
+              handleFieldChange('emergencyContact1Phone', value)
+            }
           />
-          <Ionicons name="microphone" size={20} color="#4A90E2" />
+          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
         </View>
       </View>
 
       <Text style={styles.stepTitle}>Emergency Contact 2</Text>
-      <Text style={styles.stepSubtitle}>
-        Optional
-      </Text>
+      <Text style={styles.stepSubtitle}>Optional</Text>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Name</Text>
@@ -137,9 +141,11 @@ const ProfileScreen = ({ navigation }) => {
             placeholder="Name"
             placeholderTextColor="#999"
             value={profile.emergencyContact2Name}
-            onChangeText={(value) => handleFieldChange('emergencyContact2Name', value)}
+            onChangeText={(value) =>
+              handleFieldChange('emergencyContact2Name', value)
+            }
           />
-          <Ionicons name="microphone" size={20} color="#4A90E2" />
+          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
         </View>
       </View>
 
@@ -152,9 +158,11 @@ const ProfileScreen = ({ navigation }) => {
             placeholderTextColor="#999"
             keyboardType="phone-pad"
             value={profile.emergencyContact2Phone}
-            onChangeText={(value) => handleFieldChange('emergencyContact2Phone', value)}
+            onChangeText={(value) =>
+              handleFieldChange('emergencyContact2Phone', value)
+            }
           />
-          <Ionicons name="microphone" size={20} color="#4A90E2" />
+          <Ionicons name="mic-outline" size={20} color="#4A90E2" />
         </View>
       </View>
     </View>
@@ -163,10 +171,12 @@ const ProfileScreen = ({ navigation }) => {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        {step > 1 && (
+        {step > 1 ? (
           <TouchableOpacity onPress={() => setStep(step - 1)}>
             <Ionicons name="arrow-back" size={24} color="#4A90E2" />
           </TouchableOpacity>
+        ) : (
+          <View style={{ width: 24 }} />
         )}
         <Text style={styles.headerTitle}>Step {step} of 2</Text>
         <View style={{ width: 24 }} />
@@ -187,11 +197,7 @@ const ProfileScreen = ({ navigation }) => {
         ))}
       </View>
 
-      {/* Button */}
-      <TouchableOpacity
-        style={styles.continueButton}
-        onPress={handleNext}
-      >
+      <TouchableOpacity style={styles.continueButton} onPress={handleNext}>
         <Text style={styles.continueButtonText}>
           {step === 2 ? 'Finish' : 'Continue'}
         </Text>
@@ -221,10 +227,8 @@ const styles = StyleSheet.create({
   stepContainer: {
     paddingHorizontal: 20,
   },
-  logo: {
-    width: 120,
-    height: 120,
-    alignSelf: 'center',
+  logoContainer: {
+    alignItems: 'center',
     marginBottom: 20,
   },
   stepTitle: {
