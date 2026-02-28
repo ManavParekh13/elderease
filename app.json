@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "ElderEase",
+    "slug": "elder-ease",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "android": {
+      "package": "com.manav.elderease",
+      "permissions": [
+        "NOTIFICATIONS",
+        "VIBRATE"
+      ]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "06f4fbff-838d-42d8-a7c3-98da01d9a57c"
+      }
+    },
+    "owner": "manav.parekh"
+  }
+}
