@@ -1,32 +1,26 @@
-import React, { createContext, useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useState } from 'react';
 
 export const UserContext = createContext();
 
-export const UserProvider = ({ children }) => {
-  const [userId, setUserId] = useState(null);
-
-  useEffect(() => {
-    const loadUser = async () => {
-      const storedUser = await AsyncStorage.getItem('userId');
-      if (storedUser) setUserId(storedUser);
-    };
-    loadUser();
-  }, []);
-
-  const saveUser = async (id) => {
-    await AsyncStorage.setItem('userId', id);
-    setUserId(id);
-  };
-
-  const logout = async () => {
-    await AsyncStorage.removeItem('userId');
-    setUserId(null);
-  };
+export function UserProvider({ children }) {
+  const [user, setUser] = useState({
+    name: '',
+    age: '',
+    medicalCondition: '',
+    emergencyContact1: {
+      name: '',
+      phone: ''
+    },
+    emergencyContact2: {
+      name: '',
+      phone: ''
+    },
+    language: 'en'
+  });
 
   return (
-    <UserContext.Provider value={{ userId, saveUser, logout }}>
+    <UserContext.Provider value={{ user, setUser }}>
       {children}
     </UserContext.Provider>
   );
-};
+}

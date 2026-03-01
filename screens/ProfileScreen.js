@@ -7,17 +7,16 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
-
-import { signUp } from '../services/authService';
-import { createUserProfile } from '../services/userService';
-import { addEmergencyContact } from '../services/emergencyService';
 import { UserContext } from '../context/UserContext';
+import { supabase } from '../lib/supabase';
+import i18n from '../lib/i18n';
 
-const ProfileScreen = ({ navigation }) => {
-  const { saveUser } = useContext(UserContext);
+export default function ProfileScreen({ navigation }) {
+  const { user } = useContext(UserContext);
+  const [loading, setLoading] = useState(false);
 
-  const [step, setStep] = useState(1);
   const [profile, setProfile] = useState({
     name: '',
     age: '',
@@ -28,217 +27,165 @@ const ProfileScreen = ({ navigation }) => {
     emergencyContact2Phone: '',
   });
 
-  const handleFieldChange = (field, value) => {
+  const handleChange = (field, value) => {
     setProfile({ ...profile, [field]: value });
   };
 
-  const handleNext = async () => {
-    if (step < 2) {
-      setStep(step + 1);
+  const handleFinish = async () => {
+    if (!profile.name || !profile.age || !profile.emergencyContact1Phone) {
+      Alert.alert('Please fill required fields');
       return;
     }
 
     try {
-      if (!profile.name || !profile.age || !profile.emergencyContact1Phone) {
-        Alert.alert('Please fill all required fields');
-        return;
+      setLoading(true);
+
+      const { data, error } = await supabase.from('users').insert([
+        {
+          name: profile.name,
+          age: profile.age,
+          medical_condition: profile.medicalCondition,
+          emergency1_name: profile.emergencyContact1Name,
+          emergency1_phone: profile.emergencyContact1Phone,
+          emergency2_name: profile.emergencyContact2Name,
+          emergency2_phone: profile.emergencyContact2Phone,
+          language: user.language,
+        },
+      ]);
+
+      if (error) {
+        console.log('SUPABASE ERROR:', error);
+        Alert.alert('Database Error', error.message);
+      } else {
+        console.log('Inserted data:', data);
+        Alert.alert('Profile Saved Successfully');
+        navigation.navigate('Home');
       }
-
-      // Temporary email/password generation
-      const email = `${profile.name.replace(/\s/g, '')}@elderease.com`;
-      const password = "123456";
-
-      const { data, error } = await signUp(email, password);
-      if (error) throw error;
-
-      const authId = data.user.id;
-
-      // Save profile
-      await createUserProfile(
-        authId,
-        profile.name,
-        profile.age,
-        'en'
-      );
-
-      // Save emergency contact 1
-      await addEmergencyContact(
-        authId,
-        profile.emergencyContact1Name,
-        profile.emergencyContact1Phone
-      );
-
-      // Save optional contact 2
-      if (profile.emergencyContact2Phone) {
-        await addEmergencyContact(
-          authId,
-          profile.emergencyContact2Name,
-          profile.emergencyContact2Phone
-        );
-      }
-
-      await saveUser(authId);
-
-      navigation.replace('Home');
-
     } catch (err) {
-      console.log(err);
-      Alert.alert('Something went wrong');
+      console.log('Unexpected Error:', err);
+      Alert.alert('Unexpected Error', 'Something went wrong.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const renderStep1 = () => (
-    <View style={styles.stepContainer}>
-      <Text style={styles.title}>ElderEase</Text>
-      <Text style={styles.subtitle}>Let's get to know you</Text>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter name"
-          value={profile.name}
-          onChangeText={(value) => handleFieldChange('name', value)}
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Age</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter age"
-          keyboardType="numeric"
-          value={profile.age}
-          onChangeText={(value) => handleFieldChange('age', value)}
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Medical Condition (optional)</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g. Diabetes, BP"
-          value={profile.medicalCondition}
-          onChangeText={(value) =>
-            handleFieldChange('medicalCondition', value)
-          }
-        />
-      </View>
-    </View>
-  );
-
-  const renderStep2 = () => (
-    <View style={styles.stepContainer}>
-      <Text style={styles.title}>Emergency Contact 1</Text>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Name"
-          value={profile.emergencyContact1Name}
-          onChangeText={(value) =>
-            handleFieldChange('emergencyContact1Name', value)
-          }
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Phone</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Phone number"
-          keyboardType="phone-pad"
-          value={profile.emergencyContact1Phone}
-          onChangeText={(value) =>
-            handleFieldChange('emergencyContact1Phone', value)
-          }
-        />
-      </View>
-
-      <Text style={styles.title}>Emergency Contact 2 (Optional)</Text>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Name"
-          value={profile.emergencyContact2Name}
-          onChangeText={(value) =>
-            handleFieldChange('emergencyContact2Name', value)
-          }
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Phone</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Phone number"
-          keyboardType="phone-pad"
-          value={profile.emergencyContact2Phone}
-          onChangeText={(value) =>
-            handleFieldChange('emergencyContact2Phone', value)
-          }
-        />
-      </View>
-    </View>
-  );
-
   return (
-    <ScrollView style={styles.container}>
-      {step === 1 ? renderStep1() : renderStep2()}
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <Text style={styles.title}>{i18n.t('profileDetails')}</Text>
 
-      <TouchableOpacity style={styles.button} onPress={handleNext}>
-        <Text style={styles.buttonText}>
-          {step === 2 ? 'Finish' : 'Continue'}
-        </Text>
+      <Text style={styles.label}>{i18n.t('name')} *</Text>
+      <TextInput
+        style={styles.input}
+        placeholder={i18n.t('name')}
+        placeholderTextColor="#888"
+        onChangeText={(v) => handleChange('name', v)}
+      />
+
+      <Text style={styles.label}>{i18n.t('age')} *</Text>
+      <TextInput
+        style={styles.input}
+        placeholder={i18n.t('age')}
+        placeholderTextColor="#888"
+        keyboardType="numeric"
+        onChangeText={(v) => handleChange('age', v)}
+      />
+
+      <Text style={styles.label}>{i18n.t('medicalCondition')}</Text>
+      <TextInput
+        style={styles.input}
+        placeholder={i18n.t('medicalCondition')}
+        placeholderTextColor="#888"
+        onChangeText={(v) => handleChange('medicalCondition', v)}
+      />
+
+      <Text style={styles.sectionTitle}>{i18n.t('emergencyContact1')} *</Text>
+
+      <TextInput
+        style={styles.input}
+        placeholder={i18n.t('name')}
+        placeholderTextColor="#888"
+        onChangeText={(v) => handleChange('emergencyContact1Name', v)}
+      />
+
+      <TextInput
+        style={styles.input}
+        placeholder={i18n.t('phone')}
+        placeholderTextColor="#888"
+        keyboardType="phone-pad"
+        onChangeText={(v) => handleChange('emergencyContact1Phone', v)}
+      />
+
+      <Text style={styles.sectionTitle}>{i18n.t('emergencyContact2')}</Text>
+
+      <TextInput
+        style={styles.input}
+        placeholder={i18n.t('name')}
+        placeholderTextColor="#888"
+        onChangeText={(v) => handleChange('emergencyContact2Name', v)}
+      />
+
+      <TextInput
+        style={styles.input}
+        placeholder={i18n.t('phone')}
+        placeholderTextColor="#888"
+        keyboardType="phone-pad"
+        onChangeText={(v) => handleChange('emergencyContact2Phone', v)}
+      />
+
+      <TouchableOpacity style={styles.button} onPress={handleFinish}>
+        {loading ? (
+          <ActivityIndicator color="#FFF" />
+        ) : (
+          <Text style={styles.buttonText}>{i18n.t('finish')}</Text>
+        )}
       </TouchableOpacity>
+
+      <View style={{ height: 40 }} />
     </ScrollView>
   );
-};
-
-export default ProfileScreen;
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8F9FA',
-    padding: 20,
-  },
-  stepContainer: {
-    marginBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 30,
   },
   title: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: 'bold',
-    marginBottom: 10,
-  },
-  subtitle: {
-    fontSize: 16,
-    marginBottom: 20,
-    color: '#666',
-  },
-  inputGroup: {
-    marginBottom: 20,
+    marginBottom: 25,
+    color: '#1A1A1A',
   },
   label: {
     fontSize: 14,
     marginBottom: 6,
+    fontWeight: '600',
+    color: '#1A1A1A',
   },
   input: {
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#DDD',
-    borderRadius: 12,
-    padding: 14,
-    backgroundColor: '#FFF',
+    marginBottom: 15,
+    color: '#000',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 20,
+    marginBottom: 10,
+    color: '#1A1A1A',
   },
   button: {
     backgroundColor: '#4A90E2',
-    padding: 16,
+    paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
-    marginBottom: 40,
+    marginTop: 20,
   },
   buttonText: {
     color: '#FFF',

@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import AppNavigator from './navigation/AppNavigator';
+import { UserProvider } from './context/UserContext';
 
 export default function App() {
   return (
-    <View style={{ marginTop: 100 }}>
-      <Text>HELLO TEST</Text>
-    </View>
+    <UserProvider>
+      <AppNavigator />
+    </UserProvider>
   );
 }
