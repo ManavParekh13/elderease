@@ -15,7 +15,10 @@ export const FormInput = ({
   keyboardType = 'default',
   multiline = false,
   numberOfLines = 1,
-  icon = 'microphone',
+  icon = null,
+  secureTextEntry = false,
+  autoCapitalize,
+  testID,
   optional = false,
   error = null,
 }) => {
@@ -39,6 +42,10 @@ export const FormInput = ({
             multiline && styles.multilineInput,
           ]}
           placeholder={placeholder}
+          accessibilityLabel={label || placeholder}
+          testID={testID}
+          secureTextEntry={secureTextEntry}
+          autoCapitalize={autoCapitalize}
           placeholderTextColor="#AAA"
           value={value}
           onChangeText={onChangeText}

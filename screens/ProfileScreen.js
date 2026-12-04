@@ -1,195 +1,63 @@
-import React, { useState, useContext } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
-import { UserContext } from '../context/UserContext';
-import { supabase } from '../lib/supabase';
+import React, { useState } from 'react';
+import { Text } from 'react-native';
+import { FormInput } from '../components';
+import { BigButton, ErrorText, Screen, styles } from '../components/ui';
+import { useApp } from '../context/AppContext';
+import { isValidPhone } from '../lib/schedule';
 import i18n from '../lib/i18n';
 
-export default function ProfileScreen({ navigation }) {
-  const { user } = useContext(UserContext);
-  const [loading, setLoading] = useState(false);
+export function validateProfile(p) {
+  if (!p.name.trim()) return 'Please enter your name.';
+  if (p.age && !(Number(p.age) >= 1 && Number(p.age) <= 130)) return 'Please enter a valid age.';
+  if (!p.contact1Name.trim() || !isValidPhone(p.contact1Phone)) {
+    return 'Please add at least one emergency contact with a valid phone number.';
+  }
+  if (p.contact2Phone && !isValidPhone(p.contact2Phone)) return 'The second contact\'s phone number is not valid.';
+  return null;
+}
 
-  const [profile, setProfile] = useState({
-    name: '',
-    age: '',
-    medicalCondition: '',
-    emergencyContact1Name: '',
-    emergencyContact1Phone: '',
-    emergencyContact2Name: '',
-    emergencyContact2Phone: '',
+export default function ProfileScreen() {
+  const { saveProfile } = useApp();
+  const [p, setP] = useState({
+    name: '', age: '', medicalCondition: '',
+    contact1Name: '', contact1Phone: '', contact2Name: '', contact2Phone: '',
   });
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (v) => setP((prev) => ({ ...prev, [k]: v }));
 
-  const handleChange = (field, value) => {
-    setProfile({ ...profile, [field]: value });
-  };
-
-  const handleFinish = async () => {
-    if (!profile.name || !profile.age || !profile.emergencyContact1Phone) {
-      Alert.alert('Please fill required fields');
-      return;
-    }
-
+  const finish = async () => {
+    const problem = validateProfile(p);
+    if (problem) return setError(problem);
+    setError(null);
+    setBusy(true);
     try {
-      setLoading(true);
-
-      const { data, error } = await supabase.from('users').insert([
-        {
-          name: profile.name,
-          age: profile.age,
-          medical_condition: profile.medicalCondition,
-          emergency1_name: profile.emergencyContact1Name,
-          emergency1_phone: profile.emergencyContact1Phone,
-          emergency2_name: profile.emergencyContact2Name,
-          emergency2_phone: profile.emergencyContact2Phone,
-          language: user.language,
-        },
-      ]);
-
-      if (error) {
-        console.log('SUPABASE ERROR:', error);
-        Alert.alert('Database Error', error.message);
-      } else {
-        console.log('Inserted data:', data);
-        Alert.alert('Profile Saved Successfully');
-        navigation.navigate('Home');
-      }
-    } catch (err) {
-      console.log('Unexpected Error:', err);
-      Alert.alert('Unexpected Error', 'Something went wrong.');
-    } finally {
-      setLoading(false);
+      const contacts = [{ name: p.contact1Name, phone: p.contact1Phone }];
+      if (p.contact2Name.trim() && p.contact2Phone.trim()) contacts.push({ name: p.contact2Name, phone: p.contact2Phone });
+      await saveProfile({ name: p.name, age: p.age, medicalCondition: p.medicalCondition, contacts });
+      // AppNavigator switches to the main tabs once a profile exists
+    } catch (e) {
+      setError(e.message || 'Could not save your profile.');
+      setBusy(false);
     }
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <Text style={styles.title}>{i18n.t('profileDetails')}</Text>
-
-      <Text style={styles.label}>{i18n.t('name')} *</Text>
-      <TextInput
-        style={styles.input}
-        placeholder={i18n.t('name')}
-        placeholderTextColor="#888"
-        onChangeText={(v) => handleChange('name', v)}
-      />
-
-      <Text style={styles.label}>{i18n.t('age')} *</Text>
-      <TextInput
-        style={styles.input}
-        placeholder={i18n.t('age')}
-        placeholderTextColor="#888"
-        keyboardType="numeric"
-        onChangeText={(v) => handleChange('age', v)}
-      />
-
-      <Text style={styles.label}>{i18n.t('medicalCondition')}</Text>
-      <TextInput
-        style={styles.input}
-        placeholder={i18n.t('medicalCondition')}
-        placeholderTextColor="#888"
-        onChangeText={(v) => handleChange('medicalCondition', v)}
-      />
-
+    <Screen title={i18n.t('profileDetails')}>
+      <FormInput label={`${i18n.t('name')} *`} placeholder={i18n.t('name')} value={p.name} onChangeText={set('name')} testID="name" />
+      <FormInput label={i18n.t('age')} placeholder={i18n.t('age')} value={p.age} onChangeText={set('age')} keyboardType="numeric" />
+      <FormInput label={i18n.t('medicalCondition')} placeholder={i18n.t('medicalCondition')} value={p.medicalCondition}
+        onChangeText={set('medicalCondition')} optional />
       <Text style={styles.sectionTitle}>{i18n.t('emergencyContact1')} *</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder={i18n.t('name')}
-        placeholderTextColor="#888"
-        onChangeText={(v) => handleChange('emergencyContact1Name', v)}
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder={i18n.t('phone')}
-        placeholderTextColor="#888"
-        keyboardType="phone-pad"
-        onChangeText={(v) => handleChange('emergencyContact1Phone', v)}
-      />
-
+      <FormInput label="Contact name" placeholder={i18n.t('name')} value={p.contact1Name} onChangeText={set('contact1Name')} testID="contact1-name" />
+      <FormInput label="Contact phone" placeholder="+91 98765 43210" value={p.contact1Phone} onChangeText={set('contact1Phone')}
+        keyboardType="phone-pad" testID="contact1-phone" />
       <Text style={styles.sectionTitle}>{i18n.t('emergencyContact2')}</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder={i18n.t('name')}
-        placeholderTextColor="#888"
-        onChangeText={(v) => handleChange('emergencyContact2Name', v)}
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder={i18n.t('phone')}
-        placeholderTextColor="#888"
-        keyboardType="phone-pad"
-        onChangeText={(v) => handleChange('emergencyContact2Phone', v)}
-      />
-
-      <TouchableOpacity style={styles.button} onPress={handleFinish}>
-        {loading ? (
-          <ActivityIndicator color="#FFF" />
-        ) : (
-          <Text style={styles.buttonText}>{i18n.t('finish')}</Text>
-        )}
-      </TouchableOpacity>
-
-      <View style={{ height: 40 }} />
-    </ScrollView>
+      <FormInput label="Second contact name" placeholder={i18n.t('name')} value={p.contact2Name} onChangeText={set('contact2Name')} optional />
+      <FormInput label="Second contact phone" placeholder={i18n.t('phone')} value={p.contact2Phone} onChangeText={set('contact2Phone')}
+        keyboardType="phone-pad" optional />
+      <ErrorText text={error} />
+      <BigButton title={i18n.t('finish')} onPress={finish} disabled={busy} testID="finish" />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8F9FA',
-    paddingHorizontal: 20,
-    paddingTop: 30,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    marginBottom: 25,
-    color: '#1A1A1A',
-  },
-  label: {
-    fontSize: 14,
-    marginBottom: 6,
-    fontWeight: '600',
-    color: '#1A1A1A',
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#DDD',
-    marginBottom: 15,
-    color: '#000',
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginTop: 20,
-    marginBottom: 10,
-    color: '#1A1A1A',
-  },
-  button: {
-    backgroundColor: '#4A90E2',
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  buttonText: {
-    color: '#FFF',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
