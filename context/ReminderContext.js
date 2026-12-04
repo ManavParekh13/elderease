@@ -5,11 +5,12 @@
 // 4. if the timer runs out, the phone dialer opens with the primary emergency contact's number.
 // JS timers do not run while the app is closed, so escalation only happens if the app is open.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useApp } from './AppContext';
 import { createEscalation, formatDelay } from '../lib/escalationPolicy';
 import { addReminderListeners } from '../lib/notifications';
 import { openDialer } from '../lib/call';
+import { showAlert } from '../lib/alert';
 
 const ReminderContext = createContext(null);
 export const useReminders = () => useContext(ReminderContext);
@@ -26,7 +27,7 @@ export function ReminderProvider({ children, dialer = openDialer, timers = globa
     const result = await dialer(phone);
     setLastOutcome({ kind: 'escalated', name: context?.name, phone, dialerOpened: result.opened });
     if (!result.opened) {
-      Alert.alert(
+      showAlert(
         'Missed reminder',
         `No confirmation for ${context?.name ?? 'your medicine'}. Please call ${phone}.` +
           (result.reason === 'web' ? ' (Calling is not available in the web demo.)' : ''),

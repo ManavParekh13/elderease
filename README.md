@@ -1,94 +1,174 @@
 # ElderEase
 
-A mobile app for senior citizens who live alone. It keeps medicine reminders and an emergency contact in one
-place, with a large-button interface and a one-tap SOS that calls the contact.
+[![CI](https://github.com/ManavParekh13/elderease/actions/workflows/ci.yml/badge.svg)](https://github.com/ManavParekh13/elderease/actions/workflows/ci.yml)
+[![Uptime](https://github.com/ManavParekh13/elderease/actions/workflows/uptime.yml/badge.svg)](https://github.com/ManavParekh13/elderease/actions/workflows/uptime.yml)
 
-ElderEase started as a team project (Team VybeCoderz, AfterMath 2026) with Tanish Shetty. This repository is the
-app extracted from the [team repository](https://github.com/AfterMath-2026/AfterMath_VybeCoderz_Humanity) with its
-full commit history, and it is where I continue developing it.
+**Live web demo:** https://elderease-mocha.vercel.app · **Android APK:** not published yet (see [Releases](https://github.com/ManavParekh13/elderease/releases))
 
-## The problem
+ElderEase is a mobile app for older adults who live alone. It keeps daily medicine reminders, appointments and
+emergency contacts in one place, with large buttons, and a safety net: if a reminder is not confirmed in time,
+the app opens the phone dialer to call a family member.
 
-Older adults living alone often struggle to keep track of medicines and appointments, find smartphone
-interfaces too complex, and have no quick way to reach someone when something goes wrong. ElderEase tackles
-that with a simple interface, reminders, and an emergency escalation path.
+Built with React Native (Expo SDK 55) and Supabase (Auth + Postgres with Row Level Security).
 
-## What works today
+| Home | Missed-reminder prompt | Settings |
+|---|---|---|
+| ![Home](docs/screenshots/home.png) | ![Reminder](docs/screenshots/reminder.png) | ![Settings](docs/screenshots/settings.png) |
 
-- **Onboarding**: language selection (English, Hindi, Marathi), profile details, and an emergency contact.
-- **Accounts and data**: sign-in with Supabase Auth; profile and contacts stored in Supabase (PostgreSQL).
-- **Medicine reminders**: add a medicine with a time and the app schedules a local notification for it. Medicines
-  are not saved to the database yet, so the reminder list does not survive reinstalling the app.
-- **Events**: an appointments screen. It currently shows sample events held in local state; saving real events
-  is on the roadmap.
-- **SOS**: a one-tap SOS screen that opens the phone dialer with the emergency contact's number.
-- **Escalation**: if a reminder is ignored, a timer dials the emergency contact automatically. The timer is
-  currently set to 15 seconds so it can be tested quickly; it is meant to be raised to about 15 minutes
-  (`lib/escalationTimer.js`).
+> The web demo runs in **"this device only"** mode: data is saved in your browser's local storage, and no account
+> or server is involved. Reminders, escalation and calls need the Android app (see below).
 
-## Tech stack
+## Status
 
-| Layer | Tools |
-|---|---|
-| App | React Native 0.83 with Expo SDK 55, React Navigation |
-| Backend | Supabase (Auth, PostgreSQL, Row Level Security) |
-| Notifications | `expo-notifications` (local scheduled notifications) |
-| Languages | `i18next` / `react-i18next` |
-| Builds | Expo EAS (`eas.json` has development, preview and production profiles) |
+| Feature | Status | Notes |
+|---|---|---|
+| Onboarding (language, account, profile, emergency contacts) | ✅ real | Hindi and Marathi translate the onboarding labels only; the rest of the UI is English |
+| Medicines: add, list, delete, mark taken | ✅ real | Saved on the device; also in Supabase when signed in |
+| Daily medicine reminder notification | 🟡 partial | Real local notification on Android/iOS (`expo-notifications`). Not on web. No push server |
+| Escalation after a missed reminder | 🟡 partial | Opens the dialer with the contact's number **only while the app is open**. See [What happens on escalation](#what-happens-on-escalation) |
+| Configurable escalation delay | ✅ real | Per user, default 15 min, 1 min to 1 h (enforced in the app and by a database check) |
+| Events / appointments | ✅ real | Add, list upcoming, delete. No reminders for events |
+| Emergency contacts + "Call" button | ✅ real | Opens the phone dialer. Not on web |
+| SOS screen | 🟡 partial | Opens the dialer for the first contact. No SMS, no location sharing |
+| Accounts and cloud sync (Supabase) | 🟡 partial | Code, schema and RLS done and tested; **no live Supabase project is connected yet** (the original project was deleted) |
+| Row Level Security | ✅ real | Every table, scoped to `auth.uid()`; tested in CI against real Postgres (PGlite) |
+| Offline cache | 🟡 partial | Reads fall back to the cached copy when offline; writes need a connection (no queue) |
+| Web demo | ✅ real | Vercel, device-only mode |
+| Android APK | ❌ not built yet | EAS profile ready; build is a manual step (see [Android APK](#android-apk)) |
+| Voice input, caregiver dashboard, SMS alerts | ❌ not built | Roadmap |
 
-## Project structure
+## What happens on escalation
 
-```
-.
-├── App.js                 App entry and providers
-├── navigation/            Stack navigator
-├── screens/               Splash, Language, Profile, Home, Medicines, Contacts, Events, SOS
-├── components/            Shared buttons, cards, inputs, modals
-├── services/              Supabase calls (auth, users, emergency contacts, medicines, SOS)
-├── lib/                   Supabase client, i18n, notifications, escalation timer
-└── context/               User context
-```
+This is exactly what the code does, and nothing more:
+
+1. When you add a medicine, the phone schedules a **local notification** that repeats every day at that time
+   (`lib/notifications.js`). No server is involved.
+2. When the notification arrives while the app is open, or when you tap it, ElderEase shows a full-screen
+   **"Time for …"** prompt with an **I took it** button and starts a countdown (your escalation delay).
+3. **I took it** marks the medicine as taken for today and cancels the countdown.
+4. If the countdown runs out, ElderEase **opens the phone's dialer** with your first emergency contact's number
+   (`tel:` link, `lib/call.js`). **The person still has to press Call**: Android does not let an app place a call
+   on its own without extra permissions this app does not request.
+
+What it does **not** do:
+
+- It does **not** send an SMS, a push notification to the family member, or an automatic phone call.
+- It does **not** run in the background: if the app is closed or the phone is locked when the countdown runs
+  out, nothing happens (JavaScript timers do not run then). The escalation logic is tested
+  (`__tests__/escalationPolicy.test.js`, `__tests__/ReminderProvider.test.js`), but this background
+  limitation is real.
+- It does **not** share your location (the old SOS screen claimed it did; that text was removed).
+- On the **web demo** there are no notifications or calls. **Try a test reminder** shows the prompt directly,
+  and when the countdown ends it shows a message instead of dialing.
+
+## What doesn't work on the web
+
+Shown in the app as well (welcome screen, Settings, and a banner on every screen):
+
+- Medicine reminder notifications (scheduled local notifications)
+- Automatic escalation after a missed reminder (no reminder fires on web)
+- Calling an emergency contact (the browser has no phone dialer)
+- Background tasks: on every platform, reminders are local notifications and the escalation timer runs only
+  while the app is open
 
 ## Run it locally
 
-You need Node.js 18+, the Expo Go app (or an Android emulator), and a Supabase project.
+Requires Node.js 20+ (CI uses 22).
 
 ```bash
 git clone https://github.com/ManavParekh13/elderease.git
 cd elderease
-npm install
-npx expo start
+npm ci
+cp .env.example .env     # optional: without Supabase values the app runs in "this device only" mode
+npm start                # then press a (Android), w (web), or scan the QR code with Expo Go
 ```
 
-Then press `a` for Android or scan the QR code with Expo Go. Some features, such as scheduled notifications, work
-best in a development build (`eas build --profile development`).
+| Script | What it does |
+|---|---|
+| `npm start` / `npm run android` / `npm run ios` / `npm run web` | Expo dev server |
+| `npm test` | Jest (`jest-expo` + Testing Library): logic, store and screen tests |
+| `npm run test:db` | Runs the SQL migrations in Postgres (PGlite) and checks RLS with two users |
+| `npm run lint` | ESLint (`eslint-config-expo`), warnings fail |
+| `npm run build:web` | `expo export --platform web` into `dist/` |
 
-**Supabase setup**: create a project, copy `.env.example` to `.env` and fill in its URL and **anon** key. The anon key is
-designed to be public, but only if Row Level Security is enabled on every table, so enable it and add per-user
-policies. Never put the `service_role` key in the app.
+## Supabase setup (cloud accounts)
 
-## Security notes
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In the **SQL editor**, run the files in `supabase/migrations/` in order (schema → RLS → health). Or, with the
+   Supabase CLI, `supabase link` and `supabase db push`.
+3. Run `supabase/inspect_rls.sql` to see that RLS is on and which policies exist.
+4. Put the project URL and **anon** key in `.env` (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`).
+   The anon key is public by design; RLS is what protects the data. **Never** put the `service_role` key in the
+   app or the repo.
+5. Optional: check RLS on the live project with two test users (Authentication → Users → Add user, then add their
+   credentials to `.env`): `node --env-file=.env scripts/verify-rls-live.mjs`. It prints only PASS/FAIL lines.
 
-- Every table should have Row Level Security enabled so each user can read and write only their own rows.
-- Credentials are currently set directly in `lib/supabase.js`. Moving them to Expo environment variables
-  (`EXPO_PUBLIC_*`) is on the roadmap.
+### Data model and security
 
-## Roadmap
+| Table | Rows belong to | Policy |
+|---|---|---|
+| `users` (profile, language, escalation delay) | `id = auth.uid()` | select/insert/update/delete own row only |
+| `emergency_contacts` | `user_id` | own rows only |
+| `medicines` | `user_id` | own rows only |
+| `events` | `user_id` | own rows only |
+| `health` | none (one row, `status = 'ok'`) | public read-only, for the uptime check |
 
-- Voice interaction (speech input and spoken prompts), the main accessibility goal, which is **not built yet**
-- Persist medicines and events in Supabase (with Row Level Security) instead of local state
-- Real in-app calling (for example Agora or Jitsi); today SOS uses the phone's dialer
-- Caregiver dashboard so family members can see reminders and activity
-- Emotional check-ins and activity insights
-- Configurable escalation delay, and tests for the reminder and escalation logic
+The `anon` role has no privileges on user tables. `supabase/tests/rls.test.mjs` creates two users and checks that
+user A cannot read, update, delete or insert user B's rows, that signed-out access is denied, and that the
+escalation delay limits are enforced by the database. CI runs it on every push.
+
+## Android APK
+
+The `preview` profile in `eas.json` builds an installable APK (free EAS tier).
+
+```bash
+npm i -g eas-cli
+eas login
+eas init                                   # only if the projectId in app.json isn't on your account
+eas env:create --environment preview --name EXPO_PUBLIC_SUPABASE_URL --value "https://<ref>.supabase.co" --visibility plaintext
+eas env:create --environment preview --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<anon key>" --visibility plaintext
+eas build --platform android --profile preview
+scripts/release-apk.sh v1.0.0 <apk-url-from-the-build-page>   # creates a GitHub Release with the APK
+```
+
+Skip the two `eas env:create` lines to build a device-only APK.
+
+## Deployment and uptime
+
+- **Web:** Vercel (Hobby), configured by `vercel.json` (`expo export --platform web`, output `dist/`). The Vercel
+  project is connected to this repo, so every push to `main` redeploys. For cloud accounts on the web demo, add
+  the two `EXPO_PUBLIC_SUPABASE_*` variables in Vercel → Settings → Environment Variables and redeploy.
+- **CI** (`.github/workflows/ci.yml`): lint, Jest, RLS tests, `expo install --check`, web export.
+- **Uptime** (`.github/workflows/uptime.yml`): once a day until 2027-01-08, checks the web demo, and makes one
+  read-only Supabase REST call (`/rest/v1/health`) using the `SUPABASE_URL` variable and the `SUPABASE_ANON_KEY`
+  secret. The query also keeps the free Supabase project from being paused for inactivity. Without those two
+  values, the database step only logs a warning.
+
+## Project structure
+
+```
+App.js, index.js        entry: providers + navigator
+navigation/             onboarding stack, then bottom tabs (Home, Medicines, Events, Contacts, Settings) + SOS
+screens/                one file per screen
+context/AppContext.js   session, profile and data, built on services/store.js
+context/ReminderContext reminder prompt + escalation countdown
+services/store.js       local-first store: AsyncStorage cache, Supabase when signed in
+lib/                    config (env), schedule + escalation logic (pure, unit tested), notifications, dialer
+supabase/               migrations, RLS inspection SQL, RLS tests
+__tests__/              Jest tests
+```
 
 ## Credits
 
 ElderEase was first built for the AfterMath 2026 hackathon by **Team VybeCoderz** (Manav Parekh and Tanish Shetty)
 in the [team repository](https://github.com/AfterMath-2026/AfterMath_VybeCoderz_Humanity). That hackathon
-prototype (the screens, onboarding flow, Supabase profile insert and the first reminder/escalation timer) is
-team work; this repository keeps its full commit history so contributions stay visible.
+prototype (the screen designs, onboarding flow, Supabase profile insert and the first reminder/escalation timer) is
+team work. This repository keeps its full commit history, so contributions stay visible.
 
-Everything in this repository after the split (December 2026) is my own work: moving config to environment
-variables, the database schema and Row Level Security, persisting medicines and events, the configurable
-escalation, tests, CI and deployment.
+Everything in this repository after the split (December 2026) is my own work: config from environment variables,
+the database schema and Row Level Security, persistence for medicines, events and contacts, accounts and
+device-only mode, the reminder → escalation flow with a configurable delay, the tests, CI, the web deployment and
+the uptime check.
+
+Note: the git history contains the URL and anon key of the original hackathon Supabase project. Anon keys are
+public by design, and that project no longer exists.

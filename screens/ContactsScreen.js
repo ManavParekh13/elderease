@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Text, TouchableOpacity } from 'react-native';
+import { Text, TouchableOpacity } from 'react-native';
+import { showAlert } from '../lib/alert';
 import { FormInput, ModalView } from '../components';
 import { BigButton, Empty, ErrorText, ListRow, Screen, colors } from '../components/ui';
 import { useApp } from '../context/AppContext';
@@ -21,7 +22,7 @@ export default function ContactsScreen() {
 
   const call = async (c) => {
     const res = await openDialer(c.phone);
-    if (!res.opened) Alert.alert('Call', `Please call ${c.name} on ${c.phone}.`);
+    if (!res.opened) showAlert('Call', `Please call ${c.name} on ${c.phone}.`);
   };
 
   const save = async () => {

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { showAlert } from '../lib/alert';
 import { BigButton, Empty, ListRow, Screen, styles, colors } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { useReminders } from '../context/ReminderContext';
@@ -15,7 +16,7 @@ export default function HomeScreen({ navigation }) {
   const testReminder = async () => {
     if (notificationsSupported) {
       await scheduleTestReminder(10);
-      Alert.alert('Test reminder', 'A reminder will appear in 10 seconds. Keep the app open to see the escalation.');
+      showAlert('Test reminder', 'A reminder will appear in 10 seconds. Keep the app open to see the escalation.');
     } else {
       startReminder({ name: 'your test medicine' }); // web: no notifications, show the prompt directly
     }
