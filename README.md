@@ -63,7 +63,7 @@ npx expo start
 Then press `a` for Android or scan the QR code with Expo Go. Some features, such as scheduled notifications, work
 best in a development build (`eas build --profile development`).
 
-**Supabase setup**: create a project, then put its URL and **anon** key in `lib/supabase.js`. The anon key is
+**Supabase setup**: create a project, copy `.env.example` to `.env` and fill in its URL and **anon** key. The anon key is
 designed to be public, but only if Row Level Security is enabled on every table, so enable it and add per-user
 policies. Never put the `service_role` key in the app.
 
@@ -84,4 +84,11 @@ policies. Never put the `service_role` key in the app.
 
 ## Credits
 
-Originally built by Manav Parekh and Tanish Shetty. See the commit history for individual contributions.
+ElderEase was first built for the AfterMath 2026 hackathon by **Team VybeCoderz** (Manav Parekh and Tanish Shetty)
+in the [team repository](https://github.com/AfterMath-2026/AfterMath_VybeCoderz_Humanity). That hackathon
+prototype (the screens, onboarding flow, Supabase profile insert and the first reminder/escalation timer) is
+team work; this repository keeps its full commit history so contributions stay visible.
+
+Everything in this repository after the split (December 2026) is my own work: moving config to environment
+variables, the database schema and Row Level Security, persisting medicines and events, the configurable
+escalation, tests, CI and deployment.
