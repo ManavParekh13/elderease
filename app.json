@@ -6,7 +6,10 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.manav.elderease"
+      "package": "com.manav.elderease",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "extra": {
       "eas": {
@@ -17,6 +20,10 @@
       "expo-font",
       "expo-notifications",
       "expo-asset"
-    ]
+    ],
+    "description": "Medicine reminders, appointments and emergency contacts for older adults.",
+    "web": {
+      "bundler": "metro"
+    }
   }
 }

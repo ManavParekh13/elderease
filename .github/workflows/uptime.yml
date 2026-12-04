@@ -1,0 +1,53 @@
+name: Uptime
+
+# Daily check of the live web demo and the Supabase database.
+# The Supabase query also counts as activity, so the free project is not paused for inactivity.
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CHECK_UNTIL: '2027-01-08' # deploy date (2026-12-04) + 35 days; after this the job does nothing
+  WEB_URL: https://elderease-mocha.vercel.app
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Uptime window
+        id: window
+        run: |
+          if [ "$(date -u +%F)" \> "$CHECK_UNTIL" ]; then
+            echo "uptime window ended"
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Web demo (Vercel)
+        if: steps.window.outputs.active == 'true'
+        run: |
+          curl -fsS --retry 3 --retry-delay 30 --max-time 120 -o page.html "$WEB_URL"
+          grep -q '<div id="root">' page.html
+          echo "web ok"
+
+      - name: Database (Supabase REST, read-only)
+        if: steps.window.outputs.active == 'true'
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning::SUPABASE_URL / SUPABASE_ANON_KEY not set: database not checked (and not kept awake)."
+            exit 0
+          fi
+          body=$(curl -fsS --retry 3 --retry-delay 30 --max-time 120 \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/health?select=status")
+          echo "health: $body"
+          echo "$body" | grep -q '"status":"ok"'

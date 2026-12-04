@@ -1,13 +1,20 @@
 {
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "environment": "development"
     },
     "preview": {
+      "distribution": "internal",
+      "environment": "preview",
       "android": {
         "buildType": "apk"
       }
@@ -15,7 +22,9 @@
     "production": {
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "environment": "production",
+      "autoIncrement": true
     },
     "development-simulator": {
       "developmentClient": true,
