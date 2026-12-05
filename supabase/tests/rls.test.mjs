@@ -119,3 +119,33 @@ test('escalation delay outside 60..3600 seconds is rejected by the database', as
     /check constraint/,
   );
 });
+
+test('legacy hackathon users table is kept but locked away from the API', async () => {
+  const legacy = new PGlite();
+  await legacy.exec(readFileSync(join(here, 'supabase-shim.sql'), 'utf8'));
+  // the prototype's table: no auth link, no RLS, default grants to anon
+  await legacy.exec(`
+    create table public.users (id uuid primary key default gen_random_uuid(), name text, age text,
+      medical_condition text, emergency1_name text, emergency1_phone text, emergency2_name text,
+      emergency2_phone text, language text, created_at timestamp default now());
+    insert into public.users (name, emergency1_phone) values ('Old', '+910000000000');`);
+  for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
+    await legacy.exec(readFileSync(join(migrationsDir, file), 'utf8'));
+  }
+  const kept = await legacy.query('select count(*)::int as n from public.users_legacy_hackathon');
+  assert.equal(kept.rows[0].n, 1);
+  for (const role of ['anon', 'authenticated']) {
+    await assert.rejects(
+      legacy.transaction(async (tx) => {
+        await tx.exec(`set local role ${role}`);
+        await tx.query('select * from public.users_legacy_hackathon');
+      }),
+      /permission denied/,
+    );
+  }
+  // the new users table exists with the new layout
+  const cols = await legacy.query(`select column_name from information_schema.columns
+    where table_schema = 'public' and table_name = 'users' and column_name = 'escalation_delay_seconds'`);
+  assert.equal(cols.rows.length, 1);
+  await legacy.close();
+});

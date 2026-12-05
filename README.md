@@ -15,8 +15,9 @@ Built with React Native (Expo SDK 55) and Supabase (Auth + Postgres with Row Lev
 |---|---|---|
 | ![Home](docs/screenshots/home.png) | ![Reminder](docs/screenshots/reminder.png) | ![Settings](docs/screenshots/settings.png) |
 
-> The web demo runs in **"this device only"** mode: data is saved in your browser's local storage, and no account
-> or server is involved. Reminders, escalation and calls need the Android app (see below).
+> On the web demo you can **create an account** (data is stored in Supabase, protected by Row Level Security) or choose
+> **"Use on this device only"** (data stays in your browser's local storage). New accounts must confirm their email
+> before signing in. Reminders, escalation and calls need the Android app (see below).
 
 ## Status
 
@@ -30,10 +31,10 @@ Built with React Native (Expo SDK 55) and Supabase (Auth + Postgres with Row Lev
 | Events / appointments | ✅ real | Add, list upcoming, delete. No reminders for events |
 | Emergency contacts + "Call" button | ✅ real | Opens the phone dialer. Not on web |
 | SOS screen | 🟡 partial | Opens the dialer for the first contact. No SMS, no location sharing |
-| Accounts and cloud sync (Supabase) | 🟡 partial | Code, schema and RLS done and tested; **no live Supabase project is connected yet** (the original project was deleted) |
-| Row Level Security | ✅ real | Every table, scoped to `auth.uid()`; tested in CI against real Postgres (PGlite) |
+| Accounts and cloud sync (Supabase) | ✅ real | Email + password with email confirmation; live project connected to the web demo. Supabase's built-in email sender allows only a few emails per hour, so a burst of sign-ups can hit the limit |
+| Row Level Security | ✅ real | Every table, scoped to `auth.uid()`; tested in CI (PGlite) and against the live project with two real accounts |
 | Offline cache | 🟡 partial | Reads fall back to the cached copy when offline; writes need a connection (no queue) |
-| Web demo | ✅ real | Vercel, device-only mode |
+| Web demo | ✅ real | Vercel; accounts (Supabase) or device-only mode |
 | Android APK | ❌ not built yet | EAS profile ready; build is a manual step (see [Android APK](#android-apk)) |
 | Voice input, caregiver dashboard, SMS alerts | ❌ not built | Roadmap |
 
@@ -102,6 +103,28 @@ npm start                # then press a (Android), w (web), or scan the QR code 
    app or the repo.
 5. Optional: check RLS on the live project with two test users (Authentication → Users → Add user, then add their
    credentials to `.env`): `node --env-file=.env scripts/verify-rls-live.mjs`. It prints only PASS/FAIL lines.
+
+### Live project status
+
+The live project is the original hackathon project, upgraded with these migrations on 2026-12-05. Its old
+`users` table had RLS off, so anyone with the public anon key could read it. It is now archived as
+`users_legacy_hackathon` (data kept, RLS on, no API access) by `20261204000000_archive_legacy_users.sql`.
+Results of `scripts/verify-rls-live.mjs` against the live project (two real test accounts):
+
+```
+PASS  B can insert own contact
+PASS  A reads only own contacts (0 rows, none of B's)
+PASS  A gets 0 rows when asking for B's contact by id
+PASS  A's update of B's contact affects 0 rows
+PASS  A cannot insert a contact owned by B
+PASS  A reads only own profile row
+PASS  Signed-out (anon) cannot read contacts
+PASS  Signed-out (anon) can read health
+```
+
+`supabase db push` fails on this older project (the CLI cannot create its temporary login role), so the
+migrations were applied with `supabase db query --remote -f` in a single transaction. The auth settings (Site URL =
+the web demo) are in `supabase/config.jsonc` and are applied with `supabase config push`.
 
 ### Data model and security
 

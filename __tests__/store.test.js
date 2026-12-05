@@ -101,10 +101,23 @@ describe('profile store', () => {
     expect((await p.load()).profile).toEqual({ name: 'Asha', language: 'hi', escalation_delay_seconds: 600 });
   });
 
-  test('remote save upserts with the auth user id', async () => {
-    const client = fakeClient((q) => ({ data: q.ops.find(([op]) => op === 'upsert')[1], error: null }));
+  test('remote save inserts the profile with the auth user id when none exists', async () => {
+    const client = fakeClient((q) => {
+      const insert = q.ops.find(([op]) => op === 'insert');
+      return insert ? { data: insert[1], error: null } : { data: null, error: null }; // update matched no row
+    });
     const p = createProfileStore({ getRemote: () => ({ client, userId: 'u1' }) });
     const saved = await p.save({ name: 'Asha' });
     expect(saved).toEqual({ name: 'Asha', id: 'u1' });
+    expect(client.calls.map((c) => c.ops[0][0])).toEqual(['update', 'insert']);
+  });
+
+  test('remote save of one field updates the existing row only (no insert)', async () => {
+    const client = fakeClient((q) => ({ data: { id: 'u1', name: 'Asha', ...q.ops.find(([op]) => op === 'update')[1] }, error: null }));
+    const p = createProfileStore({ getRemote: () => ({ client, userId: 'u1' }) });
+    const saved = await p.save({ escalation_delay_seconds: 600 });
+    expect(saved).toEqual({ id: 'u1', name: 'Asha', escalation_delay_seconds: 600 });
+    expect(client.calls).toHaveLength(1);
+    expect(client.calls[0].ops).toContainEqual(['eq', 'id', 'u1']);
   });
 });

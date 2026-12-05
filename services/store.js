@@ -129,13 +129,17 @@ export function createProfileStore({ getRemote, storage = AsyncStorage, cacheKey
     const remote = getRemote();
     let saved = { ...(await readCache()), ...fields };
     if (remote) {
-      const { data, error } = await remote.client
-        .from('users')
-        .upsert({ ...fields, id: remote.userId })
-        .select('*')
-        .single();
-      if (error) throw error;
-      saved = data;
+      // update first: an upsert of a partial row (e.g. only the escalation delay) would fail the
+      // NOT NULL check on `name` before Postgres even looks for the existing row
+      const upd = await remote.client.from('users').update(fields).eq('id', remote.userId).select('*').maybeSingle();
+      if (upd.error) throw upd.error;
+      if (upd.data) {
+        saved = upd.data;
+      } else {
+        const ins = await remote.client.from('users').insert({ ...fields, id: remote.userId }).select('*').single();
+        if (ins.error) throw ins.error;
+        saved = ins.data;
+      }
     }
     await storage.setItem(cacheKey, JSON.stringify(saved));
     return saved;
